@@ -10,17 +10,20 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.TableRowSorter;
 import java.util.regex.Pattern;
+import java.util.Set;
 
 public class EventUI extends JFrame {
     private final UserAccountService accountService;
     private final EventRegistrationService eventService;
     private final DefaultTableModel model = new DefaultTableModel(
-            new String[]{"ID", "Event", "Date", "Location", "Capacity"}, 0) {
+            new String[]{"ID", "Event", "Date", "Location", "Capacity", "Spots Left", "Registered"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
         }
     };
+
+    private final JTable table = new JTable(model);
 
     public EventUI(UserAccountService accountService, EventRegistrationService eventService) {
         this.accountService = accountService;
@@ -29,7 +32,6 @@ public class EventUI extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
         JLabel welcome = new JLabel("Welcome, " + accountService.getCurrentUser().getName());
-        JTable table = new JTable(model);
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
         table.setRowSorter(sorter);
         JTextField searchField = new JTextField(20);
@@ -38,9 +40,15 @@ public class EventUI extends JFrame {
                 String text = searchField.getText().trim();
                 sorter.setRowFilter(text.isEmpty() ? null : RowFilter.regexFilter("(?i)" + Pattern.quote(text), 1));
             }
-            public void insertUpdate(DocumentEvent e) { filter(); }
-            public void removeUpdate(DocumentEvent e) { filter(); }
-            public void changedUpdate(DocumentEvent e) { filter(); }
+            public void insertUpdate(DocumentEvent e) {
+                filter();
+            }
+            public void removeUpdate(DocumentEvent e) {
+                filter();
+            }
+            public void changedUpdate(DocumentEvent e) {
+                filter();
+            }
         });
         JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         searchPanel.add(new JLabel("Search:"));
@@ -51,10 +59,16 @@ public class EventUI extends JFrame {
 
         JButton refreshButton = new JButton("Refresh");
         JButton logoutButton = new JButton("Log Out");
+        JButton registerButton = new JButton("Register");
+        JButton cancelButton = new JButton("Cancel Registration");
+        registerButton.addActionListener(e -> onRegister());
+        cancelButton.addActionListener(e -> onCancel());
         refreshButton.addActionListener(e -> loadEvents());
         logoutButton.addActionListener(e -> onLogout());
         JPanel buttons = new JPanel();
         buttons.add(refreshButton);
+        buttons.add(registerButton);
+        buttons.add(cancelButton);
         buttons.add(logoutButton);
 
         JPanel root = new JPanel(new BorderLayout(8, 8));
@@ -70,10 +84,51 @@ public class EventUI extends JFrame {
 
     private void loadEvents() {
         model.setRowCount(0);
+        Set<Integer> registered = eventService.getRegisteredEventIds(accountService.getCurrentUser());
         for (Event event : eventService.listEvents()) {
             model.addRow(new Object[]{event.getId(), event.getTitle(), event.getDateTime().format(Event.DISPLAY),
-                    event.getLocation(), event.getCapacity()});
+                    event.getLocation(), event.getCapacity(), event.getSpotsLeft(),
+                    registered.contains(event.getId()) ? "Yes" : ""});
         }
+    }
+
+    private int getSelectedEventId() {
+        int row = table.getSelectedRow();
+        if (row == -1) {
+            return -1;
+        }
+        int modelRow = table.convertRowIndexToModel(row);
+        return (int) model.getValueAt(modelRow, 0);
+    }
+
+    private void onRegister() {
+        int eventId = getSelectedEventId();
+        if (eventId == -1) {
+            JOptionPane.showMessageDialog(this, "Select an event first.");
+            return;
+        }
+        String error = eventService.register(accountService.getCurrentUser(), eventId);
+        if (error == null) {
+            JOptionPane.showMessageDialog(this, "You're registered!");
+        } else {
+            JOptionPane.showMessageDialog(this, error, "Register", JOptionPane.ERROR_MESSAGE);
+        }
+        loadEvents();
+    }
+
+    private void onCancel() {
+        int eventId = getSelectedEventId();
+        if (eventId == -1) {
+            JOptionPane.showMessageDialog(this, "Select an event first.");
+            return;
+        }
+        String error = eventService.cancel(accountService.getCurrentUser(), eventId);
+        if (error == null) {
+            JOptionPane.showMessageDialog(this, "Your registration was cancelled.");
+        } else {
+            JOptionPane.showMessageDialog(this, error, "Cancel Registration", JOptionPane.ERROR_MESSAGE);
+        }
+        loadEvents();
     }
 
     private void onLogout() {
