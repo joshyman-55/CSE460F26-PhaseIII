@@ -29,7 +29,7 @@ public class UserDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     return new User(rs.getInt("id"), rs.getString("name"), rs.getString("email"),
-                            rs.getString("password_hash"), rs.getString("role"));
+                            rs.getString("password_hash"), rs.getString("role"), rs.getString("department"));
                 }
                 return null;
             }
