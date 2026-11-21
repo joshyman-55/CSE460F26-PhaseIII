@@ -69,6 +69,17 @@ public class EventUI extends JFrame {
         buttons.add(refreshButton);
         buttons.add(registerButton);
         buttons.add(cancelButton);
+        if (accountService.getCurrentUser().isAdmin()) {
+            JButton manageEventsButton = new JButton("Manage Events");
+            manageEventsButton.addActionListener(e -> {
+                new EventManagementUI(this, accountService, eventService).setVisible(true);
+                loadEvents();
+            });
+            buttons.add(manageEventsButton);
+            JButton approvalsButton = new JButton("Admin Approvals");
+            approvalsButton.addActionListener(e -> new AdminUI(this, accountService).setVisible(true));
+            buttons.add(approvalsButton);
+        }
         buttons.add(logoutButton);
 
         JPanel root = new JPanel(new BorderLayout(8, 8));

@@ -10,7 +10,8 @@ CREATE TABLE users (
     name VARCHAR(100) NOT NULL,
     email VARCHAR(150) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
-    role VARCHAR(20) NOT NULL DEFAULT 'RESIDENT'
+    role VARCHAR(20) NOT NULL DEFAULT 'CITIZEN',
+    is_approved BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 CREATE TABLE events (
@@ -32,8 +33,8 @@ CREATE TABLE registrations (
                                FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
 );
 
-INSERT INTO users (name, email, password_hash, role) VALUES
-('Sam Resident', 'sam@example.com', '5f2a9c1e7b3d4a6f8e0c2b1d9a7f6e5c:236c5d94b82aca9c6f4a144610e04648bc0f5ed1ce6c96f83275a63112d81db4', 'RESIDENT');
+INSERT INTO users (name, email, password_hash, role, is_approved) VALUES
+('Sam Resident', 'sam@example.com', '5f2a9c1e7b3d4a6f8e0c2b1d9a7f6e5c:236c5d94b82aca9c6f4a144610e04648bc0f5ed1ce6c96f83275a63112d81db4', 'CITIZEN', TRUE);
 
 INSERT INTO events (title, description, location, event_date, capacity) VALUES
 ('Park Cleanup', 'Help clean up the community park', 'Central Park', '2027-12-05 09:00:00', 30),
