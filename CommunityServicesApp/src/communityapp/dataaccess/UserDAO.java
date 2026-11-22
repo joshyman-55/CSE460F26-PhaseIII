@@ -12,7 +12,7 @@ public class UserDAO {
     private final DatabaseConnection db = DatabaseConnection.getInstance();
 
     public boolean insert(User user) {
-        String sql = "INSERT INTO users (name, email, password_hash, role, is_approved) VALUES (?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO users (name, email, password_hash, role, is_approved, department) VALUES (?, ?, ?, ?, ?, ?)";
         try (Connection c = db.getConnection()) {
             boolean adminLockAcquired = false;
             try {
@@ -30,6 +30,11 @@ public class UserDAO {
                     ps.setString(3, user.getPasswordHash());
                     ps.setString(4, user.getRole());
                     ps.setBoolean(5, approved);
+                    if (user.getDepartment() == null) {
+                        ps.setNull(6, java.sql.Types.VARCHAR);
+                    } else {
+                        ps.setString(6, user.getDepartment());
+                    }
                     return ps.executeUpdate() == 1;
                 }
             } finally {
@@ -74,13 +79,33 @@ public class UserDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     return new User(rs.getInt("id"), rs.getString("name"), rs.getString("email"),
-                            rs.getString("password_hash"), rs.getString("role"), rs.getBoolean("is_approved"));
+                            rs.getString("password_hash"), rs.getString("role"), rs.getBoolean("is_approved"),
+                            rs.getString("department"));
                 }
                 return null;
             }
         } catch (SQLException e) {
             System.err.println("UserDAO.findByEmail: " + e.getMessage());
             return null;
+        }
+    }
+
+    public List<User> findWorkersByDepartment(String department) {
+        String sql = "SELECT id, name, email FROM users "
+                + "WHERE role = 'WORKER' AND is_approved = TRUE AND department = ? ORDER BY name";
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, department);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<User> users = new ArrayList<>();
+                while (rs.next()) {
+                    users.add(new User(rs.getInt("id"), rs.getString("name"), rs.getString("email"),
+                            "", "WORKER", true, department));
+                }
+                return users;
+            }
+        } catch (SQLException e) {
+            System.err.println("UserDAO.findWorkersByDepartment: " + e.getMessage());
+            return new ArrayList<>();
         }
     }
 

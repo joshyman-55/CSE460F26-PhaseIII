@@ -15,6 +15,10 @@ public class UserAccountService {
     private boolean adminApprovalPending;
 
     public String register(String name, String email, String password, String role) {
+        return register(name, email, password, role, null);
+    }
+
+    public String register(String name, String email, String password, String role, String department) {
         name = name == null ? "" : name.trim();
         email = normalize(email);
         if (name.isBlank() || email.isBlank() || password == null || password.isBlank()) {
@@ -33,7 +37,14 @@ public class UserAccountService {
             return "An account with this email already exists.";
         }
         String normalizedRole = role.toUpperCase(Locale.ROOT);
-        boolean saved = userDAO.insert(new User(0, name, email, hash(password), normalizedRole));
+        String accountDepartment = null;
+        if ("MANAGER".equals(normalizedRole) || "WORKER".equals(normalizedRole)) {
+            accountDepartment = department == null ? "" : department.trim();
+            if (accountDepartment.isEmpty()) {
+                return "Managers and workers must choose a department.";
+            }
+        }
+        boolean saved = userDAO.insert(new User(0, name, email, hash(password), normalizedRole, true, accountDepartment));
         return saved ? null : "Could not create the account. Check the database connection.";
     }
 
