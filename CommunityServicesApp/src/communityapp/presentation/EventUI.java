@@ -1,8 +1,13 @@
 package communityapp.presentation;
 
 import communityapp.business.EventRegistrationService;
+import communityapp.business.ServiceRequestService;
+import communityapp.business.VolunteerRegistrationService;
+import communityapp.business.TransportationService;
+import communityapp.business.EmergencyAlertService;
 import communityapp.business.UserAccountService;
 import communityapp.model.Event;
+import communityapp.model.EmergencyAlert;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -15,6 +20,13 @@ import java.util.Set;
 public class EventUI extends JFrame {
     private final UserAccountService accountService;
     private final EventRegistrationService eventService;
+    private final ServiceRequestService requestService;
+    private final VolunteerRegistrationService volunteerService =
+            new VolunteerRegistrationService();
+    private final TransportationService transportationService =
+            new TransportationService();
+    private final EmergencyAlertService alertService =
+            new EmergencyAlertService();
     private final DefaultTableModel model = new DefaultTableModel(
             new String[]{"ID", "Event", "Date", "Location", "Capacity", "Spots Left", "Registered"}, 0) {
         @Override
@@ -24,10 +36,13 @@ public class EventUI extends JFrame {
     };
 
     private final JTable table = new JTable(model);
+    private javax.swing.Timer alertTimer;
 
-    public EventUI(UserAccountService accountService, EventRegistrationService eventService) {
+    public EventUI(UserAccountService accountService, EventRegistrationService eventService,
+                   ServiceRequestService requestService) {
         this.accountService = accountService;
         this.eventService = eventService;
+        this.requestService = requestService;
         setTitle("Community Events");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
@@ -69,6 +84,59 @@ public class EventUI extends JFrame {
         buttons.add(refreshButton);
         buttons.add(registerButton);
         buttons.add(cancelButton);
+        if (accountService.getCurrentUser().isCitizen()) {
+            JButton emergencyAlertsButton = new JButton("Emergency Alerts");
+            emergencyAlertsButton.addActionListener(e ->
+                    new EmergencyAlertUI(alertService,
+                            accountService.getCurrentUser()).setVisible(true));
+            buttons.add(emergencyAlertsButton);
+            JButton serviceRequestsButton = new JButton("Service Requests");
+            serviceRequestsButton.addActionListener(e ->
+                    new ServiceRequestUI(requestService, accountService.getCurrentUser()).setVisible(true));
+            buttons.add(serviceRequestsButton);
+            JButton volunteerButton = new JButton("Volunteer Initiatives");
+            volunteerButton.addActionListener(e ->
+                    new VolunteerInitiativeUI(volunteerService,
+                            accountService.getCurrentUser()).setVisible(true));
+            buttons.add(volunteerButton);
+            JButton transportationButton = new JButton("Transportation");
+            transportationButton.addActionListener(e ->
+                    new TransportationUI(transportationService,
+                            accountService.getCurrentUser()).setVisible(true));
+            buttons.add(transportationButton);
+        }
+        if (accountService.getCurrentUser().isAdmin()) {
+            JButton broadcastAlertButton = new JButton("Broadcast Alert");
+            broadcastAlertButton.addActionListener(e ->
+                    new AdminEmergencyAlertUI(this, accountService, alertService).setVisible(true));
+            buttons.add(broadcastAlertButton);
+            JButton statisticsButton = new JButton("Statistics");
+            statisticsButton.addActionListener(e ->
+                    new AdminStatisticsUI(this, accountService).setVisible(true));
+            buttons.add(statisticsButton);
+            JButton moderationButton = new JButton("Flagged Content");
+            moderationButton.addActionListener(e ->
+                    new ContentModerationUI(this, accountService).setVisible(true));
+            buttons.add(moderationButton);
+            JButton manageEventsButton = new JButton("Manage Events");
+            manageEventsButton.addActionListener(e -> {
+                new EventManagementUI(this, accountService, eventService).setVisible(true);
+                loadEvents();
+                if (accountService.getCurrentUser().isCitizen()) {
+                    checkForEmergencyAlerts();
+                    alertTimer = new javax.swing.Timer(30000, timerEvent -> checkForEmergencyAlerts());
+                    alertTimer.start();
+                }
+            });
+            buttons.add(manageEventsButton);
+            JButton approvalsButton = new JButton("Admin Approvals");
+            approvalsButton.addActionListener(e -> new AdminUI(this, accountService).setVisible(true));
+            buttons.add(approvalsButton);
+            JButton serviceRequestsButton = new JButton("Service Requests");
+            serviceRequestsButton.addActionListener(e ->
+                    new AdminServiceRequestUI(this, accountService, requestService).setVisible(true));
+            buttons.add(serviceRequestsButton);
+        }
         buttons.add(logoutButton);
 
         JPanel root = new JPanel(new BorderLayout(8, 8));
@@ -89,6 +157,17 @@ public class EventUI extends JFrame {
             model.addRow(new Object[]{event.getId(), event.getTitle(), event.getDateTime().format(Event.DISPLAY),
                     event.getLocation(), event.getCapacity(), event.getSpotsLeft(),
                     registered.contains(event.getId()) ? "Yes" : ""});
+        }
+    }
+
+    private void checkForEmergencyAlerts() {
+        for (EmergencyAlert alert : alertService.listUnread(accountService.getCurrentUser())) {
+            String text = "[" + alert.getSeverity() + "] " + alert.getTitle()
+                    + "\n" + alert.getMessage();
+            JOptionPane.showMessageDialog(this, text,
+                    "Emergency Alert: " + alert.getAlertType(),
+                    JOptionPane.WARNING_MESSAGE);
+            alertService.markRead(accountService.getCurrentUser(), alert.getId());
         }
     }
 
@@ -132,8 +211,11 @@ public class EventUI extends JFrame {
     }
 
     private void onLogout() {
+        if (alertTimer != null) {
+            alertTimer.stop();
+        }
         accountService.logout();
-        new LoginUI(accountService, eventService).setVisible(true);
+        new LoginUI(accountService, eventService, requestService).setVisible(true);
         dispose();
     }
 }

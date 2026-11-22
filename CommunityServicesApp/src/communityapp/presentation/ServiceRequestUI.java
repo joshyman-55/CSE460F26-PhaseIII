@@ -7,7 +7,7 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 
-public class ServiceRequestUI extends JFrame {
+public class ServiceRequestUI  extends JFrame {
     private final ServiceRequestService requestService;
     private final User user;
 
@@ -53,7 +53,7 @@ public class ServiceRequestUI extends JFrame {
         form.add(submitRow, BorderLayout.SOUTH);
 
         JPanel tablePanel = new JPanel(new BorderLayout());
-        tablePanel.setBorder(BorderFactory.createTitledBorder("My Requests"));
+        tablePanel.setBorder(BorderFactory.createTitledBorder("All Service Requests"));
         tablePanel.add(new JScrollPane(new JTable(model)), BorderLayout.CENTER);
 
         JButton refreshButton = new JButton("Refresh");
@@ -90,7 +90,7 @@ public class ServiceRequestUI extends JFrame {
 
     private void loadRequests() {
         model.setRowCount(0);
-        for (ServiceRequest r : requestService.listForUser(user)) {
+        for (ServiceRequest r : requestService.listAll()) {
             model.addRow(new Object[]{r.getId(), r.getCategory(), r.getLocation(), r.getDepartment(),
                     statusLabel(r.getStatus()), r.getCreatedAt().format(ServiceRequest.DISPLAY),
                     r.getUpdatedAt().format(ServiceRequest.DISPLAY)});

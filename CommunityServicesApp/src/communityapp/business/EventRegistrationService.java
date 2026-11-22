@@ -19,6 +19,70 @@ public class EventRegistrationService {
                 .filter(event -> event.getDateTime().isAfter(now))
                 .collect(Collectors.toList());
     }
+
+    public List<Event> listAllEvents(User user) {
+        requireAdmin(user);
+        return eventDAO.findAll();
+    }
+
+    public String createEvent(User user, String title, String description, String location,
+                              LocalDateTime dateTime, int capacity) {
+        requireAdmin(user);
+        String error = validateEvent(title, location, dateTime, capacity);
+        if (error != null) {
+            return error;
+        }
+        return eventDAO.insert(new Event(0, title.trim(), description, location.trim(), dateTime, capacity, 0))
+                ? null : "Could not create the event.";
+    }
+
+    public String updateEvent(User user, int eventId, String title, String description, String location,
+                              LocalDateTime dateTime, int capacity) {
+        requireAdmin(user);
+        String error = validateEvent(title, location, dateTime, capacity);
+        if (error != null) {
+            return error;
+        }
+        Event existing = eventDAO.findById(eventId);
+        if (existing == null) {
+            return "This event no longer exists.";
+        }
+        if (capacity < existing.getRegisteredCount()) {
+            return "Capacity cannot be lower than the number of registered participants ("
+                    + existing.getRegisteredCount() + ").";
+        }
+        Event updated = new Event(eventId, title.trim(), description, location.trim(), dateTime, capacity,
+                existing.getRegisteredCount());
+        return eventDAO.update(updated) ? null : "Could not update the event. It may have been removed.";
+    }
+
+    public String deleteEvent(User user, int eventId) {
+        requireAdmin(user);
+        return eventDAO.delete(eventId) ? null : "This event no longer exists.";
+    }
+
+    private void requireAdmin(User user) {
+        if (user == null || !user.isAdmin()) {
+            throw new IllegalStateException("Only an approved admin can manage events.");
+        }
+    }
+
+    private String validateEvent(String title, String location, LocalDateTime dateTime, int capacity) {
+        if (title == null || title.isBlank() || location == null || location.isBlank() || dateTime == null) {
+            return "Event title, location, and date/time are required.";
+        }
+        if (title.trim().length() > 150 || location.trim().length() > 150) {
+            return "Event title and location must be 150 characters or fewer.";
+        }
+        if (capacity < 1) {
+            return "Capacity must be at least 1.";
+        }
+        if (!dateTime.isAfter(LocalDateTime.now())) {
+            return "Event date and time must be in the future.";
+        }
+        return null;
+    }
+
     public Set<Integer> getRegisteredEventIds(User user) {
         return registrationDAO.findEventIdsByUser(user.getId());
     }

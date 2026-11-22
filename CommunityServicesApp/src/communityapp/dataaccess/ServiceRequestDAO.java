@@ -7,7 +7,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-
 public class ServiceRequestDAO {
     private final DatabaseConnection db = DatabaseConnection.getInstance();
 
@@ -87,6 +86,38 @@ public class ServiceRequestDAO {
         }
     }
 
+    public boolean updateStatus(int requestId, String status, String department) {
+        String sql = "UPDATE service_requests SET status = ? WHERE id = ? AND department = ?";
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, status);
+            ps.setInt(2, requestId);
+            ps.setString(3, department);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            System.err.println("ServiceRequestDAO.updateStatus: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public boolean assignWorker(int requestId, int workerId, String department) {
+        String sql = "UPDATE service_requests AS sr "
+                + "JOIN users AS worker ON worker.id = ? "
+                + "SET sr.assigned_worker_id = worker.id "
+                + "WHERE sr.id = ? AND sr.status = 'IN_PROGRESS' "
+                + "AND sr.department = ? AND worker.role = 'WORKER' "
+                + "AND worker.department = ? AND worker.is_approved = TRUE";
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1, workerId);
+            ps.setInt(2, requestId);
+            ps.setString(3, department);
+            ps.setString(4, department);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            System.err.println("ServiceRequestDAO.assignWorker: " + e.getMessage());
+            return false;
+        }
+    }
+
     public boolean updateDepartment(int requestId, String department) {
         String sql = "UPDATE service_requests SET department = ? WHERE id = ?";
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
@@ -100,9 +131,11 @@ public class ServiceRequestDAO {
     }
 
     private ServiceRequest map(ResultSet rs) throws SQLException {
+        Integer assignedWorkerId = (Integer) rs.getObject("assigned_worker_id");
         return new ServiceRequest(rs.getInt("id"), rs.getInt("user_id"), rs.getString("category"),
                 rs.getString("location"), rs.getString("description"), rs.getString("status"),
-                rs.getString("department"), rs.getTimestamp("created_at").toLocalDateTime(),
+                rs.getString("department"), assignedWorkerId, null,
+                rs.getTimestamp("created_at").toLocalDateTime(),
                 rs.getTimestamp("updated_at").toLocalDateTime());
     }
 }

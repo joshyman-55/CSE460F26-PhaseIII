@@ -11,6 +11,7 @@ public class Main {
         UserAccountService accountService = new UserAccountService();
         EventRegistrationService eventService = new EventRegistrationService();
         ServiceRequestService requestService = new ServiceRequestService();
-        SwingUtilities.invokeLater(() -> new LoginUI(accountService, eventService).setVisible(true));
+        SwingUtilities.invokeLater(() ->
+                new LoginUI(accountService, eventService, requestService).setVisible(true));
     }
 }
